@@ -1,0 +1,23 @@
+// JSON cleanup: first record per id wins, survivors sorted by id.
+// One Map pass (O(n)), then one sort of the survivors; records are
+// stored whole, never rebuilt, so nested fields survive untouched.
+const fs = require("node:fs");
+
+// Tolerate a UTF-8 BOM or surrounding whitespace before the array.
+const input = fs.readFileSync(0, "utf8").replace(/^\uFEFF/, "");
+const records = JSON.parse(input);
+
+const firstById = new Map();
+for (const record of records) {
+  // Map keys use SameValueZero, so -0 and 0 are the same id; a later
+  // duplicate, whatever data it carries, never replaces the first.
+  if (!firstById.has(record.id)) firstById.set(record.id, record);
+}
+
+// Numeric comparison, not string order and not subtraction, so
+// negative and large safe-integer ids sort by value; [] stays [].
+const sorted = [...firstById.values()].sort((a, b) =>
+  a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+);
+
+process.stdout.write(JSON.stringify(sorted) + "\n");
